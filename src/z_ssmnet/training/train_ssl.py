@@ -1,4 +1,4 @@
-#!/opt/conda/bin/python
+#!/usr/bin/python
 
 #  Copyright 2022 Diagnostic Image Analysis Group, Radboudumc, Nijmegen, The Netherlands
 #
@@ -30,6 +30,11 @@ def main():
     parser.add_argument('--preprocesseddir', type=str, default=os.environ.get('SM_CHANNEL_PREPROCESSED', "/input/preprocessed"))
     parser.add_argument('--outputdir', type=str, default=os.environ.get('SM_MODEL_DIR', "/output"))
     parser.add_argument('--checkpointsdir', type=str, default="/checkpoints")
+    parser.add_argument('--num_epochs', type=int, default=1000,
+                        help="Number of epochs; default 1000")
+    parser.add_argument('--batch_size', type=int, default=24,
+                        help="batch size, default 24")
+
 
     args, _ = parser.parse_known_args()
 
@@ -49,6 +54,8 @@ def main():
     pretrain(
         model_dir=checkpoints_dir / "SSL/pretrained_weights",
         data_dir=preprocessed_dir / "SSL/generated_cubes",
+        batch_size=args.batch_size,
+        num_epochs=args.num_epochs,
     )
 
     # Export trained model

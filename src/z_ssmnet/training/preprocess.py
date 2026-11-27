@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 from subprocess import check_call
 
-from picai_baseline.prepare_data_semi_supervised import \
+from z_ssmnet.prepare_data_semi_supervised import \
     prepare_data_semi_supervised
 
 from z_ssmnet.ssl_read_data_from_disk.data_preprocessing_zonal import \
@@ -33,12 +33,15 @@ def main(taskname="Task2302_z-nnmnet"):
     parser.add_argument('--workdir', type=str, default="/workdir")
     parser.add_argument('--imagesdir', type=str, default=os.environ.get('SM_CHANNEL_IMAGES', "/input/images"))
     parser.add_argument('--labelsdir', type=str, default=os.environ.get('SM_CHANNEL_LABELS', "/input/picai_labels"))
+    parser.add_argument('--zonal_mask_path', type=str, default=os.environ.get('SM_CHANNEL_LABELS', "/input/zonal_mask"))
     parser.add_argument('--outputdir', type=str, default=os.environ.get('SM_MODEL_DIR', "/output"))
     parser.add_argument('--splits', type=str, default="picai_pub",
                         help="Cross-validation splits. Can be a path to a json file or one of the predefined splits: "
                              "picai_pub, picai_pubpriv, picai_pub_nnunet, picai_pubpriv_nnunet, picai_debug.")
     parser.add_argument('--nnUNet_tf', type=int, default=8, help="Number of preprocessing threads for full images")
     parser.add_argument('--nnUNet_tl', type=int, default=8, help="Number of preprocessing threads for low-res images")
+    parser.add_argument("--removeslices", required=False, default=False, action="store_true",
+                        help="Remove slices with many zeros in HBV image")
 
     args, _ = parser.parse_known_args()
 
@@ -48,11 +51,11 @@ def main(taskname="Task2302_z-nnmnet"):
     labels_dir = Path(args.labelsdir)
     output_dir = Path(args.outputdir)
     splits_path = workdir / f"nnUNet_raw_data/{taskname}/splits.json"
-    zonal_mask_path = labels_dir / "anatomical_delineations/zonal_pz_tz/AI/Yuan23"
+    zonal_mask_dir = Path(args.zonal_mask_path)
     nnUNet_prep_dir = output_dir / "nnUNet_preprocessed"
 
-    if not zonal_mask_path.is_dir():
-        raise ValueError(f"Zonal masks not found at {zonal_mask_path}!")
+    if not zonal_mask_dir.is_dir():
+        raise ValueError(f"Zonal masks not found at {zonal_mask_dir}!")
 
     workdir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -75,19 +78,24 @@ def main(taskname="Task2302_z-nnmnet"):
 
     # Convert MHA Archive to nnU-Net Raw Data Archive
     # Also, we combine the provided human-expert annotations with the AI-derived annotations.
+    #Check files for functions for comments
+    #and what needs to be done
+    
     print("Preprocessing data...")
     prepare_data_semi_supervised(
         workdir=workdir,
         imagesdir=images_dir,
         labelsdir=labels_dir,
+        zonal_mask_dir=zonal_mask_dir,
         splits=args.splits,
         task=taskname,
+        removeslices=args.removeslices,
     )
 
     # Preprocess data for pretraining
     data_preprocessing_zonal(
         images_path=workdir / "nnUNet_raw_data" / taskname / "imagesTr",
-        zonal_mask_path=zonal_mask_path,
+        zonal_mask_path=workdir / "nnUNet_raw_data" / taskname / "zonal_mask",
         splits_path=splits_path,
         output_train_path=output_dir / "SSL/generated_cubes/train",
         output_val_path=output_dir / "SSL/generated_cubes/val",
@@ -105,7 +113,7 @@ def main(taskname="Task2302_z-nnmnet"):
     # Prepare zonal masks for Z-SSMNet
     print("Preparing zonal masks for Z-SSMNet...")
     prepare_zonal_mask_npz(
-        data_path=zonal_mask_path,
+        data_path=zonal_mask_dir,
         save_path=nnUNet_prep_dir / taskname / 'nnUNetData_plans_v2.1_stage0',
     )
 

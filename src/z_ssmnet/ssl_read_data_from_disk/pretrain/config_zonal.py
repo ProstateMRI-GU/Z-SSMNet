@@ -4,7 +4,6 @@
 
 class Config:
     DATA_DIR = "/workdir/SSL/generated_cubes"
-    nb_epoch = 1000
     patience = 20
     lr = 1e-1
     
@@ -25,7 +24,9 @@ class Config:
                  local_rate=0.5,
                  verbose=1,
                  scale=12,
+                 nb_epoch = 1000
                 ):
+        self.nb_epoch = nb_epoch
         self.exp_name = "ssl_mnet_zonal"
         self.data_augmentation = data_augmentation
         self.input_rows, self.input_cols = input_rows, input_cols

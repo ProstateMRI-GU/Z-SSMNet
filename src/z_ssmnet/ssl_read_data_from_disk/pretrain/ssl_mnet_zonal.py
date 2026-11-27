@@ -23,6 +23,8 @@ from z_ssmnet.ssl_read_data_from_disk.pretrain.utils import CustomDataset
 def pretrain(
     model_dir: Union[Path, str] = "/workdir/SSL/pretrained_weights/",
     data_dir: Union[Path, str] = "/workdir/SSL/generated_cubes",
+    batch_size: int = 24,
+    num_epochs: int = 500,
 ):
     print("torch = {}".format(torch.__version__))
     model_dir = Path(model_dir)
@@ -37,6 +39,8 @@ def pretrain(
         os.makedirs(logs_path)
 
     config = Config()
+    config.batch_size = batch_size
+    config.nb_epoch = num_epochs
     model_path = os.path.join(model_dir, config.exp_name+".model")
     if os.path.exists(model_path):
         config.weights = model_path
@@ -52,7 +56,7 @@ def pretrain(
     model = MNet(num_input_channels, num_classes, kn = (32, 48, 64, 80, 96), ds = False, FMU = 'sub')
 
     model.to(device)
-    print(model)
+    #print(model)
 
     criterion = nn.MSELoss()   
     optimizer = torch.optim.SGD(model.parameters(), config.lr, momentum=0.9, weight_decay=0.0, nesterov=False)

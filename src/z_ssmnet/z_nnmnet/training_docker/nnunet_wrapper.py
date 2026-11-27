@@ -1,4 +1,4 @@
-#!/opt/conda/bin/python
+#!/usr/bin/python
 
 import argparse
 import functools
@@ -325,8 +325,11 @@ def plan_train(argv):
         if args.disable_validation_inference:
             cmd.append('--disable_validation_inference')
         print(f'[#] Running {" ".join(cmd)}')
-
-        subprocess.check_call(cmd)
+        call_cmd=" ".join(cmd)
+        print(f'[#] Running with call {" ".join(cmd)}')
+        subprocess.call(call_cmd, shell=True)
+        #subprocess.check_call(cmd)
+        #subprocess.run(cmd, stdout=sys.stdout, stderr=sys.stderr)
 
         # Copy split file since that is for sure available now (nnUNet_train has created
         # it if the file did not exist already - unless training with "all", so still check)

@@ -153,7 +153,6 @@ def infinite_generator_from_one_volume(
             
     return np.array(slice_set)
 
-
 def data_preprocessing_zonal(
     images_path: Union[Path, str],
     zonal_mask_path: Union[Path, str],

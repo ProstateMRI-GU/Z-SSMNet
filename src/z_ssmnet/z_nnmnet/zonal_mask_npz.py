@@ -22,6 +22,11 @@ from typing import Union
 import numpy as np
 import SimpleITK as sitk
 
+#Quick description
+
+#get list of pkl fiels in save_path
+#loop over files and get corresponding zonal maks from data_path
+#crop resample save
 
 def prepare_zonal_mask_npz(
     data_path: Union[Path, str],
@@ -36,7 +41,8 @@ def prepare_zonal_mask_npz(
     files = save_path.glob("*.pkl")
 
     for file in files:
-        file_name = file.name[:13]
+        #remove pkl extension
+        file_name = file.name.split('.')[0]
         with open(file, 'rb') as f:
             data = pickle.load(f)
             org_size = data['original_size_of_raw_data']

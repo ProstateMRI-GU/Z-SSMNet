@@ -1,4 +1,4 @@
-#!/opt/conda/bin/python
+#!/usr/bin/python
 
 #  Copyright 2022 Diagnostic Image Analysis Group, Radboudumc, Nijmegen, The Netherlands
 #
@@ -19,6 +19,9 @@ import os
 import shutil
 from pathlib import Path
 from subprocess import check_call
+from batchgenerators.utilities.file_and_folder_operations import load_pickle,save_pickle
+import numpy as np
+
 
 
 def main(taskname="Task2302_z-nnmnet"):
@@ -34,6 +37,12 @@ def main(taskname="Task2302_z-nnmnet"):
     parser.add_argument('--nnUNet_n_proc_DA', type=int, default=None)
     parser.add_argument('--folds', type=int, nargs="+", default=(0, 1, 2, 3, 4),
                         help="Folds to train. Default: 0 1 2 3 4")
+    parser.add_argument('--num_epochs', type=int, default=500,
+                        help="Num epoch can be 2, 10 or 500 (default)")
+    parser.add_argument('--batch_size', type=int, default=2,
+                        help="batch size")
+    parser.add_argument('--patch_size', type=int, nargs="+", default=(16, 320, 320),
+                        help="patch size")
 
     args, _ = parser.parse_known_args()
 
@@ -52,12 +61,33 @@ def main(taskname="Task2302_z-nnmnet"):
     if args.nnUNet_n_proc_DA is not None:
         os.environ["nnUNet_n_proc_DA"] = str(args.nnUNet_n_proc_DA)
 
+    #max number of epochs
+    if args.num_epochs==2:
+        trainer="myTrainer_zonal_2epoch"
+    elif args.num_epochs==10:
+        trainer="myTrainer_zonal_10epoch"
+    elif args.num_epochs==500:
+        trainer="myTrainer_zonal"
+    else:
+        print('Number of epochs not supported: {}'.format(args.num_epochs))
+        quit()
+
     # descibe input data
     print(f"workdir: {workdir}")
     print(f"checkpoints_dir: {checkpoints_dir}")
     print(f"preprocessed_dir: {preprocessed_dir}")
     print(f"pretrainedweights_dir: {pretrainedweights_dir}")
     print(f"output_dir: {output_dir}")
+    print(f"folds: {args.folds}")
+    print(f"trainer: {trainer}")
+
+    #set batch size
+    plans_file = f'{preprocessed_dir}/nnUNet_preprocessed/Task2302_z-nnmnet/nnUNetPlansv2.1_plans_3D.pkl'
+    a = load_pickle(plans_file)
+    a['plans_per_stage'][0]['batch_size'] = args.batch_size
+    a['plans_per_stage'][0]['patch_size'] = np.array(args.patch_size)
+    print('batchsize', a['plans_per_stage'][0]['batch_size'])
+    save_pickle(a, plans_file)
 
     # Train models
     for fold in args.folds:
@@ -65,7 +95,7 @@ def main(taskname="Task2302_z-nnmnet"):
         cmd = [
             "nnunet", "plan_train", str(taskname), workdir.as_posix(),
             "--results", checkpoints_dir.as_posix(),
-            "--trainer", "myTrainer_zonal",
+            "--trainer", trainer,
             "--fold", str(fold),
             "--custom_split", os.path.join(os.environ["prepdir"], taskname, "splits_final.json"),
             "--kwargs=--disable_validation_inference",
@@ -75,18 +105,25 @@ def main(taskname="Task2302_z-nnmnet"):
         check_call(cmd)
 
     # Export trained models
-    results_dir = checkpoints_dir / f"nnUNet/3d_fullres/{taskname}/myTrainer_zonal__nnUNetPlansv2.1"
+    results_dir = checkpoints_dir / f"nnUNet/3d_fullres/{taskname}/{trainer}__nnUNetPlansv2.1"
     export_dir = output_dir / f"picai_nnunet_gc_algorithm/results/nnUNet/3d_fullres/{taskname}/myTrainer_zonal__nnUNetPlansv2.1"
     for checkpoint in ["model_best", "model_final_checkpoint"]:
         for fold in args.folds:
             src = results_dir / f"fold_{fold}/{checkpoint}.model"
+            src_pkl = results_dir / f"fold_{fold}/{checkpoint}.model.pkl"
+
+            if not os.path.exists(src):
+                """
+                if best does not exist take final checkpoint as best
+                """
+                src = results_dir / f"fold_{fold}/model_final_checkpoint.model"
+                src_pkl = results_dir / f"fold_{fold}/model_final_checkpoint.model.pkl"
             dst = export_dir / f"fold_{fold}/{checkpoint}.model"
+            dst_pkl = export_dir / f"fold_{fold}/{checkpoint}.model.pkl"
+
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dst)
-
-            src = results_dir / f"fold_{fold}/{checkpoint}.model.pkl"
-            dst = export_dir / f"fold_{fold}/{checkpoint}.model.pkl"
-            shutil.copyfile(src, dst)
+            shutil.copyfile(src_pkl, dst_pkl)
 
     shutil.copyfile(results_dir / "plans.pkl", export_dir / "plans.pkl")
 

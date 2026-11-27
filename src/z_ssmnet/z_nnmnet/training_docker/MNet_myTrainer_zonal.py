@@ -81,6 +81,7 @@ class myTrainer_zonal(nnUNetTrainer):
         self.loss = FL_and_CE_loss(alpha=0.5)
         # self.save_latest_only = False
         self.num_input_channels = 6
+        print('self.max_num_epochs',self.max_num_epochs)
 
     def initialize(self, training=True, force_load_plans=False):
         """
@@ -496,3 +497,20 @@ class myTrainer_zonal(nnUNetTrainer):
         ret = super().run_training()
         self.network.do_ds = ds
         return ret
+
+class myTrainer_zonal_2epoch(myTrainer_zonal):
+    def __init__(self, plans_file, fold, output_folder=None, dataset_directory=None, batch_dice=True, stage=None,
+                 unpack_data=True, deterministic=True, fp16=False):
+        super().__init__(plans_file, fold, output_folder, dataset_directory, batch_dice, stage, unpack_data,
+                             deterministic, fp16)
+        self.max_num_epochs = 2
+        print('self.max_num_epochs',self.max_num_epochs)
+
+class myTrainer_zonal_10epoch(myTrainer_zonal):
+    def __init__(self, plans_file, fold, output_folder=None, dataset_directory=None, batch_dice=True, stage=None,
+                 unpack_data=True, deterministic=True, fp16=False):
+        super().__init__(plans_file, fold, output_folder, dataset_directory, batch_dice, stage, unpack_data,
+                             deterministic, fp16)
+        self.max_num_epochs = 10
+        print('self.max_num_epochs',self.max_num_epochs)
+

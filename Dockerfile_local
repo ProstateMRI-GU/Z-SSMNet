@@ -1,6 +1,6 @@
 # Adapted from https://github.com/DIAGNijmegen/diag-nnunet/blob/master/Dockerfile
+FROM pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
 
-FROM nvcr.io/nvidia/pytorch:20.12-py3
 ARG gittoken
 ARG branch=master
 
@@ -11,9 +11,14 @@ RUN echo "PYTHONUNBUFFERED=1" >> /etc/environment && \
     echo "OMP_NUM_THREADS=1" >> /etc/environment
 ENV SKLEARN_ALLOW_DEPRECATED_SKLEARN_PACKAGE_INSTALL=True
 
+RUN pip3 install \
+ nibabel==4.0 \
+ medpy==0.3.0 \
+ numpy==1.26
+
 # Install a few dependencies that are not automatically installed, plus nnU-Net
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends graphviz && \
+    apt-get install -y --no-install-recommends graphviz git && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 RUN git config --global advice.detachedHead false && \
@@ -27,8 +32,17 @@ RUN git config --global advice.detachedHead false && \
         carbontracker && \
     rm -rf ~/.cache/pip
 
+#emacs for debugging
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends emacs && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+
+COPY . /opt/algorithm/Z-SSMNet
+
 # Install MSK-Tiger IO subset
-COPY io.py /tmp/io.py
+COPY src/z_ssmnet/z_nnmnet/training_docker/io.py /tmp/io.py
 RUN SITE_PKG=`pip3 show nnunet | grep "Location:" | awk '{print $2}'` && \
     mv /tmp/io.py "$SITE_PKG/nnunet/utilities/io.py"
 
@@ -44,47 +58,49 @@ RUN pip3 install \
 RUN pip3 install tensorboard 
 
 # copy custom files to nnUNet folder
-COPY nnUNetTrainerV2_focalLoss.py /tmp/nnUNetTrainerV2_focalLoss.py
+COPY src/z_ssmnet/z_nnmnet/training_docker/nnUNetTrainerV2_focalLoss.py /tmp/nnUNetTrainerV2_focalLoss.py
 RUN SITE_PKG=`pip3 show nnunet | grep "Location:" | awk '{print $2}'` && \
     mv /tmp/nnUNetTrainerV2_focalLoss.py "$SITE_PKG/nnunet/training/network_training/nnUNet_variants/loss_function/nnUNetTrainerV2_focalLoss.py"
 
-COPY MNet.py /tmp/MNet.py
+COPY src/z_ssmnet/z_nnmnet/training_docker/MNet.py /tmp/MNet.py
 RUN SITE_PKG=`pip3 show nnunet | grep "Location:" | awk '{print $2}'` && \
     mv /tmp/MNet.py "$SITE_PKG/nnunet/network_architecture/MNet.py"
 
-COPY MNet_basic_module.py /tmp/MNet_basic_module.py
+COPY src/z_ssmnet/z_nnmnet/training_docker/MNet_basic_module.py /tmp/MNet_basic_module.py
 RUN SITE_PKG=`pip3 show nnunet | grep "Location:" | awk '{print $2}'` && \
     mv /tmp/MNet_basic_module.py "$SITE_PKG/nnunet/network_architecture/MNet_basic_module.py"
 
-COPY MNet_myTrainer_zonal.py /tmp/MNet_myTrainer_Focal_zonal.py
+COPY src/z_ssmnet/z_nnmnet/training_docker/MNet_myTrainer_zonal.py /tmp/MNet_myTrainer_Focal_zonal.py
 RUN SITE_PKG=`pip3 show nnunet | grep "Location:" | awk '{print $2}'` && \
     mv /tmp/MNet_myTrainer_Focal_zonal.py "$SITE_PKG/nnunet/training/network_training/MNet_myTrainer_zonal.py"
 
-COPY dataset_loading.py /tmp/dataset_loading.py
+COPY src/z_ssmnet/z_nnmnet/training_docker/dataset_loading.py /tmp/dataset_loading.py
 RUN SITE_PKG=`pip3 show nnunet | grep "Location:" | awk '{print $2}'` && \
     mv /tmp/dataset_loading.py "$SITE_PKG/nnunet/training/dataloading/dataset_loading.py"
 
-COPY nnUNetTrainer.py /tmp/nnUNetTrainer.py
+COPY src/z_ssmnet/z_nnmnet/training_docker/nnUNetTrainer.py /tmp/nnUNetTrainer.py
 RUN SITE_PKG=`pip3 show nnunet | grep "Location:" | awk '{print $2}'` && \
     mv /tmp/nnUNetTrainer.py "$SITE_PKG/nnunet/training/network_training/nnUNetTrainer.py"
 
-COPY predict.py /tmp/predict.py
+COPY src/z_ssmnet/z_nnmnet/training_docker/predict.py /tmp/predict.py
 RUN SITE_PKG=`pip3 show nnunet | grep "Location:" | awk '{print $2}'` && \
     mv /tmp/predict.py "$SITE_PKG/nnunet/inference/predict.py"
 
-COPY run_training.py /tmp/run_training.py
+COPY src/z_ssmnet/z_nnmnet/training_docker/run_training.py /tmp/run_training.py
 RUN SITE_PKG=`pip3 show nnunet | grep "Location:" | awk '{print $2}'` && \
     mv /tmp/run_training.py "$SITE_PKG/nnunet/run/run_training.py"
 
 # Install Z-SSMNet module
-WORKDIR /opt/algorithm
-RUN git clone https://${gittoken}@github.com/yuanyuan29/Z-SSMNet --branch ${branch} --single-branch
 RUN pip3 install /opt/algorithm/Z-SSMNet
 
-# Configure entrypoint
-COPY --chown=user nnunet_wrapper.py /home/user/nnunet_wrapper.py
+COPY --chown=user src/z_ssmnet/z_nnmnet/training_docker/nnunet_wrapper.py /home/user/nnunet_wrapper.py
 RUN chmod +x /home/user/nnunet_wrapper.py && \
     ln -s /home/user/nnunet_wrapper.py /usr/local/bin/nnunet
 
 RUN chmod +x /opt/algorithm/Z-SSMNet/src/z_ssmnet/training/train_z_ssmnet.py && \
     ln -s /opt/algorithm/Z-SSMNet/src/z_ssmnet/training/train_z_ssmnet.py /usr/local/bin/train
+# Configure entrypoint
+
+RUN ln -s /opt/conda/bin/python3 /usr/bin/python
+
+WORKDIR /opt/algorithm/Z-SSMNet
